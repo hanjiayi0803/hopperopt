@@ -1,0 +1,68 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+// Minecraft 26.2 已取消混淆，使用官方 Mojang mappings，因此不再需要 mappings 配置块
+loom {
+    runs {
+        // 客户端运行配置仅用于本地开发调试
+        client {
+            client()
+            ideConfigGenerated true
+            runDir 'run'
+        }
+        server {
+            server()
+            ideConfigGenerated true
+            runDir 'run-server'
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    // 26.2 为未混淆版本，直接使用官方类名，无需任何 mappings
+    // 26.2 为未混淆版本（intermediary 0.0.0），无需 remap，
+    // 因此直接用 implementation 引入 Loader（其会传递 sponge-mixin 注解依赖）
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.encoding = "UTF-8"
+}
+
+// 将父进程 stdin 透传给运行中的服务端，便于开发期在控制台测试指令
+tasks.matching { it.name == 'runServer' }.configureEach {
+    standardInput = System.in
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}
